@@ -1,0 +1,29 @@
+{
+  "name": "pg-booking-platform",
+  "version": "1.0.0",
+  "description": "Full-stack PG booking platform with React and Node.js",
+  "scripts": {
+    "install:all": "npm install && cd backend && npm install && cd ../frontend && npm install",
+    "dev": "concurrently \"npm run dev:backend\" \"npm run dev:frontend\"",
+    "dev:backend": "cd backend && npm run dev",
+    "dev:frontend": "cd frontend && npm start",
+    "build": "cd backend && npm run build && cd ../frontend && npm run build",
+    "start": "cd backend && npm start",
+    "seed": "cd backend && npm run seed",
+    "setup": "npm run install:all && npm run seed"
+  },
+  "devDependencies": {
+    "concurrently": "^8.2.2"
+  },
+  "keywords": [
+    "pg",
+    "booking",
+    "react",
+    "nodejs",
+    "mongodb",
+    "stripe",
+    "typescript"
+  ],
+  "author": "Your Name",
+  "license": "MIT"
+}

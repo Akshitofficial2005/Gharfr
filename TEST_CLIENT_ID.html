@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Test Client ID</title>
+    <script src="https://accounts.google.com/gsi/client" async defer></script>
+</head>
+<body>
+    <h2>Testing Client ID: 715647564219-ebiebv3t4dhnj7gdkn1v9n0arbt579v6.apps.googleusercontent.com</h2>
+    
+    <div id="g_id_onload"
+         data-client_id="715647564219-ebiebv3t4dhnj7gdkn1v9n0arbt579v6.apps.googleusercontent.com"
+         data-callback="handleCredentialResponse"
+         data-auto_prompt="false">
+    </div>
+    
+    <div class="g_id_signin" 
+         data-type="standard"
+         data-size="large"
+         data-theme="outline"
+         data-text="signin_with"
+         data-shape="rectangular">
+    </div>
+
+    <script>
+        function handleCredentialResponse(response) {
+            console.log("SUCCESS! Token:", response.credential);
+            document.getElementById('result').innerHTML = 
+                '<div style="color: green; font-weight: bold;">✅ SUCCESS! Client ID is working!</div>' +
+                '<div>Token: ' + response.credential.substring(0, 50) + '...</div>';
+        }
+        
+        window.onerror = function(msg, url, line) {
+            document.getElementById('result').innerHTML = 
+                '<div style="color: red; font-weight: bold;">❌ ERROR: ' + msg + '</div>';
+        };
+    </script>
+
+    <div id="result" style="margin-top: 20px; padding: 10px; border: 1px solid #ccc;"></div>
+    
+    <p><strong>Current URL:</strong> <span id="url"></span></p>
+    <script>
+        document.getElementById('url').textContent = window.location.href;
+    </script>
+</body>
+</html>

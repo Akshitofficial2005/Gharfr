@@ -1,0 +1,13 @@
+{
+	"version": "2.0.0",
+	"tasks": [
+		{
+			"label": "Start All Servers",
+			"type": "shell",
+			"command": "concurrently \"cd frontend && npm start\" \"cd backend && npm run dev\"",
+			"group": "build",
+			"isBackground": true,
+			"problemMatcher": []
+		}
+	]
+}
