@@ -31,11 +31,13 @@ interface PGCardProps {
 
 const PGCard: React.FC<PGCardProps> = ({ pg, onPress }) => {
   const getMinPrice = () => {
-    return Math.min(...pg.roomTypes.map(room => room.price));
+    if (!pg.roomTypes || pg.roomTypes.length === 0) return 0;
+    return Math.min(...pg.roomTypes.map(room => room.price || 0));
   };
 
   const getAvailableRooms = () => {
-    return pg.roomTypes.reduce((total, room) => total + room.availableRooms, 0);
+    if (!pg.roomTypes || pg.roomTypes.length === 0) return 0;
+    return pg.roomTypes.reduce((total, room) => total + (room.availableRooms || 0), 0);
   };
 
   const getActiveAmenities = () => {
@@ -112,7 +114,7 @@ const PGCard: React.FC<PGCardProps> = ({ pg, onPress }) => {
         {/* Price and Action */}
         <View style={styles.footer}>
           <View style={styles.priceContainer}>
-            <Text style={styles.price}>₹{getMinPrice().toLocaleString()}</Text>
+            <Text style={styles.price}>₹{(getMinPrice() || 0).toLocaleString()}</Text>
             <Text style={styles.priceUnit}>/month</Text>
             <Text style={styles.priceLabel}>Starting from</Text>
           </View>
