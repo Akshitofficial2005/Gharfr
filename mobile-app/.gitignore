@@ -1,0 +1,10 @@
+# Ignore Expo local/dev files
+.expo/
+.expo/*
+
+# Ignore build cache and node modules
+node_modules/
+
+# Ignore Metro/React Native caches
+android/.gradle/
+ios/Pods/
