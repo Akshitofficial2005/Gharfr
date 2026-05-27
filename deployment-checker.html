@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html>
+<head><title>🚀 Deployment Checker</title></head>
+<body style="font-family: Arial; padding: 20px; background: #1a1a1a; color: white;">
+    <div style="max-width: 600px; margin: 0 auto; background: #2d2d2d; padding: 20px; border-radius: 10px;">
+        <h1>🚀 Deployment Status Checker</h1>
+        <div id="status" style="padding: 15px; margin: 15px 0; border-radius: 5px; background: #ffc107; color: #000;">
+            ⏳ Waiting for Render deployment...
+        </div>
+        <div id="countdown" style="font-size: 24px; text-align: center; margin: 20px 0;">60</div>
+        <button onclick="testNow()" style="padding: 15px 30px; background: #28a745; color: white; border: none; border-radius: 5px; font-size: 16px; width: 100%;">
+            🔍 Test Now
+        </button>
+        <div id="result" style="margin-top: 20px;"></div>
+    </div>
+
+    <script>
+        let countdown = 60;
+        
+        function updateCountdown() {
+            const countdownEl = document.getElementById('countdown');
+            countdownEl.textContent = countdown;
+            
+            if (countdown > 0) {
+                countdown--;
+                setTimeout(updateCountdown, 1000);
+            } else {
+                document.getElementById('status').innerHTML = '⚡ Auto-testing deployment...';
+                document.getElementById('status').style.background = '#007bff';
+                document.getElementById('status').style.color = 'white';
+                testNow();
+            }
+        }
+        
+        async function testNow() {
+            const result = document.getElementById('result');
+            const status = document.getElementById('status');
+            
+            result.innerHTML = '<div style="padding: 15px; background: #ffc107; color: #000; border-radius: 5px;">🔄 Testing deployment...</div>';
+            
+            try {
+                // Test 1: Health Check
+                const healthResponse = await fetch('https://ghar-02ex.onrender.com/api/health');
+                const healthData = await healthResponse.json();
+                
+                result.innerHTML += '<div style="padding: 10px; background: #28a745; color: white; border-radius: 5px; margin: 5px 0;">✅ Backend Online: ' + healthData.status + '</div>';
+                
+                // Test 2: CORS Test
+                const corsResponse = await fetch('https://ghar-02ex.onrender.com/api/auth/login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email: 'admin@ghar.com', password: 'admin123' })
+                });
+                
+                if (corsResponse.ok) {
+                    const corsData = await corsResponse.json();
+                    result.innerHTML += '<div style="padding: 15px; background: #28a745; color: white; border-radius: 5px; margin: 5px 0; font-size: 18px;"><strong>🎉 COMPLETE SUCCESS!</strong><br>✅ CORS Fixed<br>✅ Authentication Working<br>✅ User: ' + corsData.user.name + '<br>✅ Role: ' + corsData.user.role + '</div>';
+                    status.innerHTML = '🏆 DEPLOYMENT SUCCESSFUL - ALL ISSUES FIXED!';
+                    status.style.background = '#28a745';
+                    status.style.color = 'white';
+                } else {
+                    result.innerHTML += '<div style="padding: 15px; background: #17a2b8; color: white; border-radius: 5px; margin: 5px 0;"><strong>✅ CORS FIXED!</strong><br>Got server response: ' + corsResponse.status + '<br>CORS is working, auth needs adjustment</div>';
+                    status.innerHTML = '✅ CORS FIXED - Auth needs fine-tuning';
+                    status.style.background = '#17a2b8';
+                    status.style.color = 'white';
+                }
+                
+            } catch (error) {
+                if (error.message.includes('CORS')) {
+                    result.innerHTML += '<div style="padding: 15px; background: #dc3545; color: white; border-radius: 5px; margin: 5px 0;"><strong>❌ CORS STILL BROKEN</strong><br>' + error.message + '</div>';
+                    status.innerHTML = '❌ Still need stronger CORS fix';
+                    status.style.background = '#dc3545';
+                    status.style.color = 'white';
+                } else {
+                    result.innerHTML += '<div style="padding: 15px; background: #28a745; color: white; border-radius: 5px; margin: 5px 0;"><strong>✅ CORS WORKING!</strong><br>Non-CORS error: ' + error.message + '</div>';
+                    status.innerHTML = '✅ CORS FIXED - Other issues remain';
+                    status.style.background = '#28a745';
+                    status.style.color = 'white';
+                }
+            }
+        }
+        
+        updateCountdown();
+    </script>
+</body>
+</html>

@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>401 Error Diagnostic Tool</title>
+    <style>
+        body { font-family: Arial, sans-serif; max-width: 900px; margin: 0 auto; padding: 20px; }
+        .section { margin: 20px 0; padding: 20px; border: 2px solid #ddd; border-radius: 8px; }
+        .error { background: #f8d7da; border-color: #f5c6cb; }
+        .success { background: #d4edda; border-color: #c3e6cb; }
+        .warning { background: #fff3cd; border-color: #ffeaa7; }
+        button { padding: 10px 20px; margin: 5px; background: #007bff; color: white; border: none; border-radius: 5px; cursor: pointer; }
+        .token-display { background: #f8f9fa; padding: 10px; border-radius: 5px; font-family: monospace; word-break: break-all; margin: 10px 0; }
+        .result { margin: 10px 0; padding: 10px; border-radius: 5px; }
+    </style>
+</head>
+<body>
+    <h1>🔍 401 Error Diagnostic Tool</h1>
+    <p>Let's identify exactly why PG creation is failing with 401 errors</p>
+
+    <div class="section">
+        <h3>1. Check Current Authentication Status</h3>
+        <button onclick="checkLocalStorage()">Check Browser Storage</button>
+        <button onclick="parseCurrentToken()">Parse Current JWT Token</button>
+        <div id="auth-status" class="result"></div>
+    </div>
+
+    <div class="section">
+        <h3>2. Test Backend Authentication</h3>
+        <button onclick="testAuthMe()">Test /auth/me Endpoint</button>
+        <button onclick="testAdminAccess()">Test Admin Endpoint</button>
+        <div id="backend-auth" class="result"></div>
+    </div>
+
+    <div class="section">
+        <h3>3. User Role Analysis</h3>
+        <button onclick="analyzeUserRole()">Analyze Current User Role</button>
+        <div id="role-analysis" class="result"></div>
+    </div>
+
+    <div class="section">
+        <h3>4. PG Creation Test</h3>
+        <button onclick="testPGCreation()">Test PG Creation with Current Token</button>
+        <button onclick="testPGCreationVerbose()">Verbose PG Creation Test</button>
+        <div id="pg-test" class="result"></div>
+    </div>
+
+    <div class="section">
+        <h3>5. Solution Steps</h3>
+        <button onclick="loginAsOwner()">Login as Owner (owner@ghar.com / owner123)</button>
+        <button onclick="loginAsAdmin()">Login as Admin (admin@ghar.com / admin123)</button>
+        <button onclick="clearAndRelogin()">Clear Storage & Force Re-login</button>
+        <div id="solution" class="result"></div>
+    </div>
+
+    <script>
+        const API_URL = 'https://ghar-02ex.onrender.com/api';
+
+        function checkLocalStorage() {
+            const result = document.getElementById('auth-status');
+            const token = localStorage.getItem('token') || localStorage.getItem('authToken') || sessionStorage.getItem('token');
+            const user = localStorage.getItem('user') || sessionStorage.getItem('user');
+            
+            if (!token) {
+                result.innerHTML = '❌ No authentication token found in browser storage';
+                result.className = 'result error';
+                return;
+            }
+
+            result.innerHTML = `
+                ✅ Token found in storage<br>
+                <div class="token-display">Token: ${token.substring(0, 50)}...</div>
+                User data: ${user || 'Not found'}
+            `;
+            result.className = 'result success';
+        }
+
+        function parseCurrentToken() {
+            const result = document.getElementById('auth-status');
+            const token = localStorage.getItem('token') || localStorage.getItem('authToken') || sessionStorage.getItem('token');
+            
+            if (!token) {
+                result.innerHTML = '❌ No token to parse';
+                result.className = 'result error';
+                return;
+            }
+
+            try {
+                // Parse JWT token (note: this is just for debugging, tokens should be verified server-side)
+                const payload = JSON.parse(atob(token.split('.')[1]));
+                const currentTime = Math.floor(Date.now() / 1000);
+                const isExpired = payload.exp && payload.exp < currentTime;
+                
+                result.innerHTML = `
+                    📋 JWT Token Analysis:<br>
+                    User ID: ${payload.userId || 'Not found'}<br>
+                    Issued: ${new Date(payload.iat * 1000).toLocaleString()}<br>
+                    Expires: ${new Date(payload.exp * 1000).toLocaleString()}<br>
+                    <strong>Status: ${isExpired ? '❌ EXPIRED' : '✅ Valid'}</strong><br>
+                    ${isExpired ? '<br>🔧 This is likely the cause of 401 errors!' : ''}
+                `;
+                result.className = isExpired ? 'result error' : 'result success';
+            } catch (error) {
+                result.innerHTML = `❌ Invalid token format: ${error.message}`;
+                result.className = 'result error';
+            }
+        }
+
+        async function testAuthMe() {
+            const result = document.getElementById('backend-auth');
+            const token = localStorage.getItem('token') || localStorage.getItem('authToken') || sessionStorage.getItem('token');
+            
+            if (!token) {
+                result.innerHTML = '❌ No token for authentication test';
+                result.className = 'result error';
+                return;
+            }
+
+            try {
+                const response = await fetch(`${API_URL}/auth/me`, {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+
+                if (response.ok) {
+                    const data = await response.json();
+                    result.innerHTML = `
+                        ✅ Authentication successful!<br>
+                        User: ${data.user.name} (${data.user.email})<br>
+                        Role: <strong>${data.user.role}</strong><br>
+                        ID: ${data.user.id}
+                    `;
+                    result.className = 'result success';
+                } else {
+                    const error = await response.text();
+                    result.innerHTML = `❌ Authentication failed: ${response.status}<br>${error}`;
+                    result.className = 'result error';
+                }
+            } catch (error) {
+                result.innerHTML = `❌ Auth test failed: ${error.message}`;
+                result.className = 'result error';
+            }
+        }
+
+        async function analyzeUserRole() {
+            const result = document.getElementById('role-analysis');
+            const token = localStorage.getItem('token') || localStorage.getItem('authToken') || sessionStorage.getItem('token');
+            
+            if (!token) {
+                result.innerHTML = '❌ No token for role analysis';
+                result.className = 'result error';
+                return;
+            }
+
+            try {
+                const response = await fetch(`${API_URL}/auth/me`, {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+
+                if (response.ok) {
+                    const data = await response.json();
+                    const role = data.user.role;
+                    const canCreatePG = role === 'owner' || role === 'admin';
+                    
+                    result.innerHTML = `
+                        📋 Role Analysis:<br>
+                        Current Role: <strong>${role}</strong><br>
+                        Can Create PGs: ${canCreatePG ? '✅ YES' : '❌ NO'}<br>
+                        <br>
+                        ${!canCreatePG ? 
+                            '🔧 <strong>THIS IS THE PROBLEM!</strong><br>Only users with role "owner" or "admin" can create PGs.<br>Current user role is "' + role + '"' : 
+                            '✅ User role should allow PG creation'
+                        }
+                    `;
+                    result.className = canCreatePG ? 'result success' : 'result error';
+                } else {
+                    result.innerHTML = '❌ Could not get user role information';
+                    result.className = 'result error';
+                }
+            } catch (error) {
+                result.innerHTML = `❌ Role analysis failed: ${error.message}`;
+                result.className = 'result error';
+            }
+        }
+
+        async function testPGCreation() {
+            const result = document.getElementById('pg-test');
+            const token = localStorage.getItem('token') || localStorage.getItem('authToken') || sessionStorage.getItem('token');
+            
+            if (!token) {
+                result.innerHTML = '❌ No token for PG creation test';
+                result.className = 'result error';
+                return;
+            }
+
+            const testPG = {
+                name: 'Test PG - Diagnostic',
+                location: { city: 'Test City' },
+                price: 10000,
+                description: 'This is a test PG for diagnostic purposes'
+            };
+
+            try {
+                const response = await fetch(`${API_URL}/pgs`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${token}`
+                    },
+                    body: JSON.stringify(testPG)
+                });
+
+                if (response.ok) {
+                    const data = await response.json();
+                    result.innerHTML = `✅ PG creation successful!<br>Created PG: ${data.name} (ID: ${data.id})`;
+                    result.className = 'result success';
+                } else {
+                    const error = await response.text();
+                    result.innerHTML = `❌ PG creation failed: ${response.status}<br>${error}`;
+                    result.className = 'result error';
+                }
+            } catch (error) {
+                result.innerHTML = `❌ PG creation test failed: ${error.message}`;
+                result.className = 'result error';
+            }
+        }
+
+        async function loginAsOwner() {
+            const result = document.getElementById('solution');
+            result.innerHTML = '🔄 Logging in as owner...';
+
+            try {
+                const response = await fetch(`${API_URL}/auth/login`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        email: 'owner@ghar.com',
+                        password: 'owner123'
+                    })
+                });
+
+                if (response.ok) {
+                    const data = await response.json();
+                    localStorage.setItem('token', data.token);
+                    localStorage.setItem('user', JSON.stringify(data.user));
+                    
+                    result.innerHTML = `
+                        ✅ Successfully logged in as owner!<br>
+                        User: ${data.user.name}<br>
+                        Role: ${data.user.role}<br>
+                        <strong>Now try creating a PG again!</strong>
+                    `;
+                    result.className = 'result success';
+                } else {
+                    const error = await response.text();
+                    result.innerHTML = `❌ Owner login failed: ${error}`;
+                    result.className = 'result error';
+                }
+            } catch (error) {
+                result.innerHTML = `❌ Login error: ${error.message}`;
+                result.className = 'result error';
+            }
+        }
+
+        async function loginAsAdmin() {
+            const result = document.getElementById('solution');
+            result.innerHTML = '🔄 Logging in as admin...';
+
+            try {
+                const response = await fetch(`${API_URL}/auth/login`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        email: 'admin@ghar.com',
+                        password: 'admin123'
+                    })
+                });
+
+                if (response.ok) {
+                    const data = await response.json();
+                    localStorage.setItem('token', data.token);
+                    localStorage.setItem('user', JSON.stringify(data.user));
+                    
+                    result.innerHTML = `
+                        ✅ Successfully logged in as admin!<br>
+                        User: ${data.user.name}<br>
+                        Role: ${data.user.role}<br>
+                        <strong>Now try creating a PG again!</strong>
+                    `;
+                    result.className = 'result success';
+                } else {
+                    const error = await response.text();
+                    result.innerHTML = `❌ Admin login failed: ${error}`;
+                    result.className = 'result error';
+                }
+            } catch (error) {
+                result.innerHTML = `❌ Login error: ${error.message}`;
+                result.className = 'result error';
+            }
+        }
+
+        function clearAndRelogin() {
+            localStorage.clear();
+            sessionStorage.clear();
+            const result = document.getElementById('solution');
+            result.innerHTML = `
+                ✅ All storage cleared!<br>
+                <strong>Next steps:</strong><br>
+                1. Refresh your application<br>
+                2. Login with owner account (owner@ghar.com / owner123)<br>
+                3. Try creating PG again
+            `;
+            result.className = 'result success';
+        }
+
+        // Auto-run basic checks
+        window.onload = function() {
+            setTimeout(checkLocalStorage, 500);
+            setTimeout(parseCurrentToken, 1000);
+        };
+    </script>
+</body>
+</html>

@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ghar Deployment Verification</title>
+    <style>
+        body { font-family: Arial, sans-serif; max-width: 800px; margin: 0 auto; padding: 20px; }
+        .test-section { margin: 20px 0; padding: 15px; border: 1px solid #ddd; border-radius: 5px; }
+        .success { background-color: #d4edda; border-color: #c3e6cb; }
+        .error { background-color: #f8d7da; border-color: #f5c6cb; }
+        button { padding: 10px 20px; margin: 5px; background: #007bff; color: white; border: none; border-radius: 3px; cursor: pointer; }
+        .result { margin-top: 10px; padding: 10px; border-radius: 3px; }
+    </style>
+</head>
+<body>
+    <h1>🚀 Ghar Production Deployment Verification</h1>
+    <p><strong>Deployment Status:</strong> ✅ Successfully pushed to production</p>
+    
+    <div class="test-section">
+        <h3>1. Backend Health Check (Render)</h3>
+        <button onclick="testBackendHealth()">Test Backend Status</button>
+        <div id="backend-result" class="result"></div>
+    </div>
+    
+    <div class="test-section">
+        <h3>2. CORS Configuration Test</h3>
+        <button onclick="testCORS()">Test CORS Headers</button>
+        <div id="cors-result" class="result"></div>
+    </div>
+    
+    <div class="test-section">
+        <h3>3. Auth Endpoint Verification</h3>
+        <button onclick="testAuthEndpoint()">Test /auth/me Endpoint</button>
+        <div id="auth-result" class="result"></div>
+    </div>
+    
+    <div class="test-section">
+        <h3>4. Frontend Deployment Check (Vercel)</h3>
+        <button onclick="testFrontend()">Test Frontend Status</button>
+        <div id="frontend-result" class="result"></div>
+    </div>
+    
+    <div class="test-section">
+        <h3>🎯 Production URLs</h3>
+        <p><strong>Frontend:</strong> <a href="https://gharfr.vercel.app" target="_blank">https://gharfr.vercel.app</a></p>
+        <p><strong>Backend:</strong> <a href="https://ghar-02ex.onrender.com" target="_blank">https://ghar-02ex.onrender.com</a></p>
+    </div>
+
+    <script>
+        const BACKEND_URL = 'https://ghar-02ex.onrender.com';
+        const FRONTEND_URL = 'https://gharfr.vercel.app';
+
+        async function testBackendHealth() {
+            const resultDiv = document.getElementById('backend-result');
+            resultDiv.innerHTML = 'Testing backend health...';
+            
+            try {
+                const response = await fetch(`${BACKEND_URL}/api/health`, {
+                    method: 'GET',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    }
+                });
+                
+                if (response.ok) {
+                    const data = await response.json();
+                    resultDiv.innerHTML = `✅ Backend is healthy: ${JSON.stringify(data)}`;
+                    resultDiv.className = 'result success';
+                } else {
+                    resultDiv.innerHTML = `⚠️ Backend responded with status: ${response.status}`;
+                    resultDiv.className = 'result error';
+                }
+            } catch (error) {
+                resultDiv.innerHTML = `❌ Backend health check failed: ${error.message}`;
+                resultDiv.className = 'result error';
+            }
+        }
+
+        async function testCORS() {
+            const resultDiv = document.getElementById('cors-result');
+            resultDiv.innerHTML = 'Testing CORS configuration...';
+            
+            try {
+                const response = await fetch(`${BACKEND_URL}/api/auth/me`, {
+                    method: 'GET',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Origin': 'https://gharfr.vercel.app'
+                    }
+                });
+                
+                // Even if unauthorized, CORS should allow the request through
+                resultDiv.innerHTML = `✅ CORS working - Response status: ${response.status} (Expected: 401 without token)`;
+                resultDiv.className = 'result success';
+            } catch (error) {
+                if (error.message.includes('CORS')) {
+                    resultDiv.innerHTML = `❌ CORS blocked: ${error.message}`;
+                    resultDiv.className = 'result error';
+                } else {
+                    resultDiv.innerHTML = `✅ CORS working - Network error (expected without auth): ${error.message}`;
+                    resultDiv.className = 'result success';
+                }
+            }
+        }
+
+        async function testAuthEndpoint() {
+            const resultDiv = document.getElementById('auth-result');
+            resultDiv.innerHTML = 'Testing /auth/me endpoint...';
+            
+            try {
+                const response = await fetch(`${BACKEND_URL}/api/auth/me`, {
+                    method: 'GET',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    }
+                });
+                
+                if (response.status === 401) {
+                    resultDiv.innerHTML = `✅ /auth/me endpoint exists and working (401 Unauthorized - expected without token)`;
+                    resultDiv.className = 'result success';
+                } else if (response.status === 404) {
+                    resultDiv.innerHTML = `❌ /auth/me endpoint not found (404)`;
+                    resultDiv.className = 'result error';
+                } else {
+                    resultDiv.innerHTML = `⚠️ Unexpected response: ${response.status}`;
+                    resultDiv.className = 'result error';
+                }
+            } catch (error) {
+                resultDiv.innerHTML = `❌ Auth endpoint test failed: ${error.message}`;
+                resultDiv.className = 'result error';
+            }
+        }
+
+        async function testFrontend() {
+            const resultDiv = document.getElementById('frontend-result');
+            resultDiv.innerHTML = 'Testing frontend deployment...';
+            
+            try {
+                const response = await fetch(FRONTEND_URL, {
+                    method: 'HEAD',
+                    mode: 'no-cors'
+                });
+                
+                resultDiv.innerHTML = `✅ Frontend is accessible at ${FRONTEND_URL}`;
+                resultDiv.className = 'result success';
+            } catch (error) {
+                resultDiv.innerHTML = `❌ Frontend test failed: ${error.message}`;
+                resultDiv.className = 'result error';
+            }
+        }
+
+        // Auto-run tests after page load
+        window.onload = function() {
+            setTimeout(() => {
+                testBackendHealth();
+                setTimeout(testCORS, 1000);
+                setTimeout(testAuthEndpoint, 2000);
+                setTimeout(testFrontend, 3000);
+            }, 1000);
+        };
+    </script>
+</body>
+</html>

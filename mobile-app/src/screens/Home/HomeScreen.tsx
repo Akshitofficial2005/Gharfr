@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput } from 
 import { COLORS, SPACING, FONT_SIZES, BORDER_RADIUS, SHADOWS } from '../../constants/theme';
 import PGCard from '../../components/PGCard';
 import Button from '../../components/Button';
+import { testAPIConnection } from '../../utils/apiTest';
 
 interface HomeScreenProps {
   navigation: any;
@@ -13,6 +14,7 @@ const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
   const [featuredPGs, setFeaturedPGs] = useState([]);
 
   useEffect(() => {
+    testAPIConnection();
     loadFeaturedPGs();
   }, []);
 

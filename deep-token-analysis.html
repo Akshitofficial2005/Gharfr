@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Deep Token Analysis - Admin PG Creation 401 Error</title>
+    <style>
+        body { font-family: Arial, sans-serif; max-width: 1200px; margin: 0 auto; padding: 20px; background: #f5f5f5; }
+        .container { background: white; padding: 30px; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+        .section { margin: 20px 0; padding: 20px; border: 2px solid #ddd; border-radius: 8px; }
+        .error { background: #f8d7da; border-color: #f5c6cb; }
+        .success { background: #d4edda; border-color: #c3e6cb; }
+        .warning { background: #fff3cd; border-color: #ffeaa7; }
+        .info { background: #d1ecf1; border-color: #bee5eb; }
+        button { padding: 10px 20px; margin: 5px; background: #007bff; color: white; border: none; border-radius: 5px; cursor: pointer; }
+        .token-display { background: #f8f9fa; padding: 15px; border-radius: 5px; font-family: monospace; word-break: break-all; margin: 10px 0; border: 1px solid #dee2e6; }
+        .result { margin: 10px 0; padding: 15px; border-radius: 5px; }
+        .step { margin: 10px 0; padding: 10px; background: #e9ecef; border-radius: 5px; }
+        pre { background: #f8f9fa; padding: 10px; border-radius: 5px; overflow-x: auto; }
+        .highlight { background-color: #ffeb3b; padding: 2px 4px; border-radius: 3px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔍 Deep Token Analysis - Admin PG Creation 401 Error</h1>
+        <p><strong>Issue:</strong> User is logged in as Admin but getting 401 errors when creating PGs</p>
+        
+        <div class="section info">
+            <h3>📋 Problem Summary</h3>
+            <ul>
+                <li>✅ User shows as "Admin User" with role "Admin" in UI</li>
+                <li>✅ Admin dashboard APIs work (200 OK responses)</li>
+                <li>❌ PG creation fails with 401 Unauthorized</li>
+                <li>🤔 This suggests a token inconsistency or middleware issue</li>
+            </ul>
+        </div>
+
+        <div class="section">
+            <h3>1. Token Deep Analysis</h3>
+            <button onclick="analyzeStoredToken()">Analyze Stored JWT Token</button>
+            <button onclick="testTokenWithDifferentAPIs()">Test Token Across Different APIs</button>
+            <div id="token-analysis" class="result"></div>
+        </div>
+
+        <div class="section">
+            <h3>2. Backend Authentication Flow Test</h3>
+            <button onclick="testAuthFlow()">Test Complete Auth Flow</button>
+            <button onclick="testPGEndpointDirectly()">Test PG Endpoint Directly</button>
+            <div id="auth-flow" class="result"></div>
+        </div>
+
+        <div class="section">
+            <h3>3. Token vs JWT_SECRET Verification</h3>
+            <button onclick="testJWTSecretMatch()">Test JWT Secret Consistency</button>
+            <button onclick="reLoginAndTest()">Fresh Login & Test</button>
+            <div id="jwt-test" class="result"></div>
+        </div>
+
+        <div class="section">
+            <h3>4. Request Headers Analysis</h3>
+            <button onclick="analyzeRequestHeaders()">Analyze PG Creation Request Headers</button>
+            <button onclick="compareWorkingVsFailingRequests()">Compare Working vs Failing Requests</button>
+            <div id="headers-analysis" class="result"></div>
+        </div>
+
+        <div class="section">
+            <h3>5. Environment & CORS Analysis</h3>
+            <button onclick="testCORSAndEnvironment()">Test CORS & Environment</button>
+            <button onclick="testFromDifferentOrigins()">Test from Different Origins</button>
+            <div id="cors-analysis" class="result"></div>
+        </div>
+
+        <div class="section warning">
+            <h3>🎯 Potential Root Causes</h3>
+            <div id="potential-causes">
+                <p><strong>Most Likely Issues:</strong></p>
+                <ol>
+                    <li><span class="highlight">JWT Secret Mismatch</span> - Token created with different secret than verification</li>
+                    <li><span class="highlight">Token Expiration</span> - Token expired but UI still shows logged in</li>
+                    <li><span class="highlight">Middleware Order</span> - Auth middleware not properly applied to PG routes</li>
+                    <li><span class="highlight">CORS Headers</span> - Authorization header being stripped by CORS</li>
+                    <li><span class="highlight">Environment Variables</span> - Different JWT_SECRET between local/production</li>
+                </ol>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API_URL = 'https://ghar-02ex.onrender.com/api';
+
+        function getStoredToken() {
+            return localStorage.getItem('token') || 
+                   localStorage.getItem('authToken') || 
+                   sessionStorage.getItem('token') ||
+                   sessionStorage.getItem('authToken');
+        }
+
+        function analyzeStoredToken() {
+            const result = document.getElementById('token-analysis');
+            const token = getStoredToken();
+            
+            if (!token) {
+                result.innerHTML = '❌ No token found in storage';
+                result.className = 'result error';
+                return;
+            }
+
+            try {
+                // Parse JWT token parts
+                const parts = token.split('.');
+                if (parts.length !== 3) {
+                    throw new Error('Invalid JWT format');
+                }
+
+                const header = JSON.parse(atob(parts[0]));
+                const payload = JSON.parse(atob(parts[1]));
+                const signature = parts[2];
+
+                const currentTime = Math.floor(Date.now() / 1000);
+                const isExpired = payload.exp && payload.exp < currentTime;
+                const timeLeft = payload.exp ? Math.max(0, payload.exp - currentTime) : 'No expiration';
+
+                result.innerHTML = `
+                    <h4>📋 JWT Token Analysis</h4>
+                    <div class="token-display">
+                        <strong>Full Token:</strong><br>${token.substring(0, 100)}...
+                    </div>
+                    
+                    <div class="step">
+                        <strong>Header:</strong><br>
+                        <pre>\${JSON.stringify(header, null, 2)}</pre>
+                    </div>
+                    
+                    <div class="step">
+                        <strong>Payload:</strong><br>
+                        <pre>\${JSON.stringify(payload, null, 2)}</pre>
+                    </div>
+                    
+                    <div class="step">
+                        <strong>Expiration Analysis:</strong><br>
+                        Current Time: \${new Date().toISOString()}<br>
+                        Token Expires: \${payload.exp ? new Date(payload.exp * 1000).toISOString() : 'No expiration'}<br>
+                        Status: <span class="\${isExpired ? 'highlight' : ''}">\${isExpired ? '❌ EXPIRED' : '✅ Valid'}</span><br>
+                        Time Left: \${typeof timeLeft === 'number' ? Math.floor(timeLeft / 3600) + ' hours ' + Math.floor((timeLeft % 3600) / 60) + ' minutes' : timeLeft}
+                    </div>
+                    
+                    <div class="step">
+                        <strong>User ID in Token:</strong> \${payload.userId || 'Not found'}<br>
+                        <strong>Issued At:</strong> \${payload.iat ? new Date(payload.iat * 1000).toISOString() : 'Not found'}
+                    </div>
+                \`;
+                
+                result.className = isExpired ? 'result error' : 'result success';
+            } catch (error) {
+                result.innerHTML = \`❌ Token parsing failed: \${error.message}\`;
+                result.className = 'result error';
+            }
+        }
+
+        async function testTokenWithDifferentAPIs() {
+            const result = document.getElementById('token-analysis');
+            const token = getStoredToken();
+            
+            if (!token) {
+                result.innerHTML = '❌ No token for testing';
+                result.className = 'result error';
+                return;
+            }
+
+            const endpoints = [
+                { name: 'Auth Me', url: '/auth/me', method: 'GET' },
+                { name: 'Admin Dashboard', url: '/admin/dashboard', method: 'GET' },
+                { name: 'Admin PGs', url: '/admin/pgs', method: 'GET' },
+                { name: 'PG Creation', url: '/pgs', method: 'POST', body: { name: 'Test PG', location: { city: 'Test' }, price: 10000 } }
+            ];
+
+            let results = '<h4>🔍 API Endpoint Testing</h4>';
+            
+            for (const endpoint of endpoints) {
+                try {
+                    const options = {
+                        method: endpoint.method,
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Authorization': \`Bearer \${token}\`
+                        }
+                    };
+                    
+                    if (endpoint.body) {
+                        options.body = JSON.stringify(endpoint.body);
+                    }
+
+                    const response = await fetch(\`\${API_URL}\${endpoint.url}\`, options);
+                    const status = response.status;
+                    const responseText = await response.text();
+                    
+                    results += \`
+                        <div class="step">
+                            <strong>\${endpoint.name}:</strong> 
+                            <span class="\${status === 200 || status === 201 ? '' : 'highlight'}">\${status}</span><br>
+                            Response: \${responseText.substring(0, 200)}\${responseText.length > 200 ? '...' : ''}
+                        </div>
+                    \`;
+                } catch (error) {
+                    results += \`
+                        <div class="step">
+                            <strong>\${endpoint.name}:</strong> <span class="highlight">ERROR</span><br>
+                            Error: \${error.message}
+                        </div>
+                    \`;
+                }
+            }
+            
+            result.innerHTML = results;
+            result.className = 'result info';
+        }
+
+        async function testAuthFlow() {
+            const result = document.getElementById('auth-flow');
+            result.innerHTML = '🔄 Testing complete authentication flow...';
+
+            try {
+                // Step 1: Test /auth/me
+                const token = getStoredToken();
+                const authResponse = await fetch(\`\${API_URL}/auth/me\`, {
+                    headers: { 'Authorization': \`Bearer \${token}\` }
+                });
+
+                let flowResults = '<h4>🔍 Authentication Flow Analysis</h4>';
+                
+                if (authResponse.ok) {
+                    const authData = await authResponse.json();
+                    flowResults += \`
+                        <div class="step">
+                            ✅ <strong>Step 1 - /auth/me:</strong> SUCCESS<br>
+                            User: \${authData.user.name} (\${authData.user.email})<br>
+                            Role: <strong>\${authData.user.role}</strong><br>
+                            User ID: \${authData.user.id}
+                        </div>
+                    \`;
+
+                    // Step 2: Test admin endpoint
+                    const adminResponse = await fetch(\`\${API_URL}/admin/dashboard\`, {
+                        headers: { 'Authorization': \`Bearer \${token}\` }
+                    });
+
+                    if (adminResponse.ok) {
+                        flowResults += \`
+                            <div class="step">
+                                ✅ <strong>Step 2 - Admin Dashboard:</strong> SUCCESS (\${adminResponse.status})
+                            </div>
+                        \`;
+                    } else {
+                        flowResults += \`
+                            <div class="step">
+                                ❌ <strong>Step 2 - Admin Dashboard:</strong> FAILED (\${adminResponse.status})
+                            </div>
+                        \`;
+                    }
+
+                    // Step 3: Test PG creation
+                    const pgResponse = await fetch(\`\${API_URL}/pgs\`, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Authorization': \`Bearer \${token}\`
+                        },
+                        body: JSON.stringify({
+                            name: 'Test PG Auth Flow',
+                            location: { city: 'Test City' },
+                            price: 12000,
+                            description: 'Testing auth flow'
+                        })
+                    });
+
+                    const pgResponseText = await pgResponse.text();
+                    
+                    if (pgResponse.ok) {
+                        flowResults += \`
+                            <div class="step">
+                                ✅ <strong>Step 3 - PG Creation:</strong> SUCCESS (\${pgResponse.status})<br>
+                                Response: \${pgResponseText.substring(0, 200)}
+                            </div>
+                        \`;
+                    } else {
+                        flowResults += \`
+                            <div class="step">
+                                ❌ <strong>Step 3 - PG Creation:</strong> FAILED (\${pgResponse.status})<br>
+                                <span class="highlight">THIS IS THE FAILING STEP!</span><br>
+                                Error Response: \${pgResponseText}
+                            </div>
+                        \`;
+                    }
+
+                } else {
+                    const errorText = await authResponse.text();
+                    flowResults += \`
+                        <div class="step">
+                            ❌ <strong>Step 1 - /auth/me:</strong> FAILED (\${authResponse.status})<br>
+                            Error: \${errorText}
+                        </div>
+                    \`;
+                }
+
+                result.innerHTML = flowResults;
+                result.className = 'result info';
+
+            } catch (error) {
+                result.innerHTML = \`❌ Auth flow test failed: \${error.message}\`;
+                result.className = 'result error';
+            }
+        }
+
+        async function testJWTSecretMatch() {
+            const result = document.getElementById('jwt-test');
+            result.innerHTML = '🔄 Testing JWT secret consistency...';
+
+            // Test by re-logging in and comparing tokens
+            try {
+                const loginResponse = await fetch(\`\${API_URL}/auth/login\`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        email: 'admin@ghar.com',
+                        password: 'admin123'
+                    })
+                });
+
+                if (loginResponse.ok) {
+                    const loginData = await loginResponse.json();
+                    const newToken = loginData.token;
+                    const oldToken = getStoredToken();
+
+                    // Parse both tokens
+                    const oldPayload = JSON.parse(atob(oldToken.split('.')[1]));
+                    const newPayload = JSON.parse(atob(newToken.split('.')[1]));
+
+                    let jwtResults = '<h4>🔍 JWT Secret Consistency Test</h4>';
+                    
+                    jwtResults += \`
+                        <div class="step">
+                            <strong>Old Token User ID:</strong> \${oldPayload.userId}<br>
+                            <strong>New Token User ID:</strong> \${newPayload.userId}<br>
+                            <strong>Match:</strong> \${oldPayload.userId === newPayload.userId ? '✅ YES' : '❌ NO'}
+                        </div>
+                        
+                        <div class="step">
+                            <strong>Old Token Expires:</strong> \${new Date(oldPayload.exp * 1000).toISOString()}<br>
+                            <strong>New Token Expires:</strong> \${new Date(newPayload.exp * 1000).toISOString()}
+                        </div>
+                    \`;
+
+                    // Test the new token with PG creation
+                    const pgTestResponse = await fetch(\`\${API_URL}/pgs\`, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Authorization': \`Bearer \${newToken}\`
+                        },
+                        body: JSON.stringify({
+                            name: 'Fresh Token Test PG',
+                            location: { city: 'Fresh Token City' },
+                            price: 15000
+                        })
+                    });
+
+                    jwtResults += \`
+                        <div class="step">
+                            <strong>Fresh Token PG Creation:</strong> \${pgTestResponse.status}<br>
+                            Result: \${pgTestResponse.ok ? '✅ SUCCESS - Token issue confirmed!' : '❌ Still fails - deeper issue'}
+                        </div>
+                    \`;
+
+                    if (pgTestResponse.ok) {
+                        jwtResults += \`
+                            <div class="step highlight">
+                                🎯 <strong>SOLUTION FOUND:</strong> The old token was the problem!<br>
+                                Please update your stored token with the fresh one.
+                            </div>
+                        \`;
+                        
+                        // Update stored token
+                        localStorage.setItem('token', newToken);
+                        localStorage.setItem('user', JSON.stringify(loginData.user));
+                    }
+
+                    result.innerHTML = jwtResults;
+                    result.className = pgTestResponse.ok ? 'result success' : 'result warning';
+
+                } else {
+                    result.innerHTML = '❌ Could not re-login to test JWT consistency';
+                    result.className = 'result error';
+                }
+            } catch (error) {
+                result.innerHTML = \`❌ JWT secret test failed: \${error.message}\`;
+                result.className = 'result error';
+            }
+        }
+
+        async function analyzeRequestHeaders() {
+            const result = document.getElementById('headers-analysis');
+            const token = getStoredToken();
+
+            if (!token) {
+                result.innerHTML = '❌ No token for header analysis';
+                result.className = 'result error';
+                return;
+            }
+
+            let headerAnalysis = '<h4>🔍 Request Headers Analysis</h4>';
+            
+            // Simulate the exact request that's failing
+            const testRequest = {
+                url: \`\${API_URL}/pgs\`,
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': \`Bearer \${token}\`,
+                    'Origin': 'https://gharfr.vercel.app'
+                },
+                body: JSON.stringify({
+                    name: 'Header Test PG',
+                    location: { city: 'Header Test' },
+                    price: 11000
+                })
+            };
+
+            headerAnalysis += \`
+                <div class="step">
+                    <strong>Request Details:</strong><br>
+                    URL: \${testRequest.url}<br>
+                    Method: \${testRequest.method}<br>
+                    Content-Type: \${testRequest.headers['Content-Type']}<br>
+                    Authorization: Bearer \${token.substring(0, 20)}...<br>
+                    Origin: \${testRequest.headers['Origin']}
+                </div>
+            \`;
+
+            try {
+                const response = await fetch(testRequest.url, {
+                    method: testRequest.method,
+                    headers: testRequest.headers,
+                    body: testRequest.body
+                });
+
+                const responseHeaders = {};
+                for (let [key, value] of response.headers.entries()) {
+                    responseHeaders[key] = value;
+                }
+
+                headerAnalysis += \`
+                    <div class="step">
+                        <strong>Response Status:</strong> \${response.status}<br>
+                        <strong>Response Headers:</strong><br>
+                        <pre>\${JSON.stringify(responseHeaders, null, 2)}</pre>
+                    </div>
+                \`;
+
+                const responseText = await response.text();
+                headerAnalysis += \`
+                    <div class="step">
+                        <strong>Response Body:</strong><br>
+                        <pre>\${responseText}</pre>
+                    </div>
+                \`;
+
+            } catch (error) {
+                headerAnalysis += \`
+                    <div class="step">
+                        <strong>Request Failed:</strong> \${error.message}
+                    </div>
+                \`;
+            }
+
+            result.innerHTML = headerAnalysis;
+            result.className = 'result info';
+        }
+
+        // Auto-run initial analysis
+        window.onload = function() {
+            setTimeout(analyzeStoredToken, 500);
+            setTimeout(testAuthFlow, 2000);
+        };
+    </script>
+</body>
+</html>

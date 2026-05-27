@@ -39,7 +39,7 @@ EMAIL_PASS=your-production-app-password
 FRONTEND_URL=https://your-app-name.vercel.app
 
 # Production Google OAuth - UPDATE WITH YOUR CREDENTIALS
-GOOGLE_CLIENT_ID=your-production-google-client-id
+// GOOGLE_CLIENT_ID removed
 GOOGLE_CLIENT_SECRET=your-production-google-client-secret
 `;
 
@@ -53,7 +53,7 @@ REACT_APP_RAZORPAY_KEY=rzp_live_YOUR_LIVE_KEY_HERE
 REACT_APP_GOOGLE_MAPS_API_KEY=YOUR_PRODUCTION_GOOGLE_MAPS_KEY
 
 # Production Google OAuth - UPDATE WITH YOUR CLIENT ID
-REACT_APP_GOOGLE_CLIENT_ID=YOUR_PRODUCTION_GOOGLE_CLIENT_ID
+// REACT_APP_GOOGLE_CLIENT_ID removed
 
 # App Configuration
 REACT_APP_APP_NAME=Ghar
